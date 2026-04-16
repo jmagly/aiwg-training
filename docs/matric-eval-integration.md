@@ -119,7 +119,7 @@ Changes to these vocabularies require coordination via cross-repo issues.
 - `@.aiwg/architecture/decisions/ADR-022-training-framework.md` D8 — eval delegation
 - `@agentic/code/frameworks/training-complete/skills/decontamination-check/SKILL.md`
 - `@agentic/code/frameworks/training-complete/skills/dataset-version/SKILL.md`
-- External: `matric-eval` project at https://git.integrolabs.net/roctinam/matric-eval
+- External: `matric-eval` project at https://github.com/jmagly/matric-eval
 
 ## Filing Issues
 
