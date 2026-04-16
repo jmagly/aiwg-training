@@ -1,58 +1,107 @@
-# Training Complete — Corpus-to-Dataset Pipeline
+# aiwg-training
 
-AIWG framework for AI training data curation. Point at any corpus; get a training-ready dataset out — with provenance, quality scores, deduplication, format flexibility, and decontamination built in.
+**Corpus-to-dataset pipeline for AI training data curation.** Ingests any source (filesystem, URL, git, or existing AIWG research REF), synthesizes examples, generates preference pairs for DPO/KTO, applies decontamination, and exports to industry-standard training formats (Alpaca, ShareGPT, ChatML, JSONL, Parquet) with full provenance and reproducibility.
 
-## What It Does
+Marketplace plugin for [AIWG](https://github.com/jmagly/aiwg). Ships as a dual-stack framework:
 
-**Input**: Filesystem, URLs, git repos, existing AIWG research corpus, or any structured source.
+- **Agentic surface** (SKILL.md files): AI agents read these specs and execute them in-context. Works out of the box with any AIWG install.
+- **Python runtime** (optional): `aiwg-training` CLI does the same operations deterministically. Installed on demand during `aiwg use training` when Python 3.10+ is detected.
 
-**Output**: Training-ready datasets in Alpaca, ShareGPT, ChatML, JSONL, or Parquet — with:
-
-- W3C PROV provenance chain per example
-- GRADE quality assessment per source and per example
-- SPDX license compliance with inheritance
-- SHA-256 fixity manifests for reproducibility
-- Benchmark decontamination reports
-- Datasheet + Model Card auto-population
-- Dataset versioning with deterministic reproduction
-
-## Installation
+## Install
 
 ```bash
+# Install the AIWG marketplace (one-time, if you haven't already)
+/plugin marketplace add jmagly/ai-writing-guide
+
+# Install the training plugin
+/plugin install training@aiwg
+
+# Or via CLI
 aiwg use training
 ```
 
-Deploys to all supported providers. Declares memory topology for the semantic memory kernel.
+The `post-install` hook detects Python 3.10+ and offers to install the optional runtime backend. Decline to run agent-only mode.
 
-## Pipeline Stages
+## What You Get
+
+### Skills (15)
+
+- `acquire-training-source` — ingest from file:, URL, git:, or ref:REF-XXX
+- `example-quality-assess` — GRADE adaptation with 11 factors
+- `license-check` — SPDX compliance with inheritance + laundering detection
+- `example-synthesizer` — 4 patterns (Self-Instruct, Evol-Instruct, SQuAD, STaR)
+- `preference-generator` — 3 modes (llm-judge, rule-based, human) + 4 export formats (DPO/KTO/ORPO/SimPO)
+- `synthetic-data-generator` — 5 patterns (Orca, Phi, PersonaHub, STaR, ReST) with **Model Collapse guard**
+- `format-adapter-alpaca` / `-sharegpt` / `-chatml` / `-jsonl` / `-parquet`
+- `decontamination-check` — 3 detection modes (exact-ngram, fuzzy, semantic) against MMLU/GSM8K/HumanEval/HELM/MT-Bench/AlpacaEval
+- `dataset-version` + `dataset-reproduce` — atomic publication with SHA-256 fixity + W3C PROV
+- `dataset-docs` — auto-populated Datasheet + Model Card + Data Statement
+- `flow-dataset-build` — end-to-end orchestrator chaining all stages
+
+### Agents (7)
+
+Domain agents with RLM-cost-guided model selection: `source-curator`, `example-synthesizer`, `preference-generator` (Opus for ambiguous judgments), `format-converter` (Haiku for bulk), `decontamination`, `dataset-evaluator`, `dataset-publication`.
+
+### Research Foundation
+
+Grounded in **485 REFs** from the AIWG research corpus covering:
+
+- Preference algorithms: DPO, KTO, ORPO, SimPO, GRPO, IPO, RLAIF, UltraFeedback
+- Synthesis: Self-Instruct, Evol-Instruct, Orca, Phi-1/3, PersonaHub, STaR, V-STaR, ReST, LIMA, SQuAD
+- Safety: Benchmark Contamination, Llama Guard, Sleeper Agents, **Model Collapse** (recursion guard enforced)
+- Governance: Datasheets for Datasets, Model Cards, Data Statements, ML Repro Checklist
+- Formats: HuggingFace Datasets, ShareGPT, ChatML, Arrow+Parquet, dataset versioning
+
+## Architecture
+
+Two layers that delegate when both are present:
 
 ```
-acquire-training-source
-  ↓
-example-quality-assess (GRADE per source + per example)
-  ↓
-license-check (SPDX validation + inheritance)
-  ↓
-example-synthesizer (SFT generation — optional)
-  ↓
-synthetic-data-generator (with Model Collapse guard — optional)
-  ↓
-preference-generator (DPO/KTO pairs — optional)
-  ↓
-format adapters (Alpaca | ShareGPT | ChatML | JSONL | Parquet)
-  ↓
-decontamination-check (MMLU, GSM8K, HumanEval, HELM, MT-Bench + user targets)
-  ↓
-decontamination-gate (publication blocker)
-  ↓
-dataset-version (manifest + fixity + provenance + archive snapshot)
+┌─────────────────────────────────────────────────────────────────┐
+│ SKILL.md (agentic surface)                                       │
+│   Read by AI agent → constructs prompts → executes operation     │
+│                                                                   │
+│   IF AIWG_TRAINING_AVAILABLE=1 (set by pre-skill.js hook):      │
+│     → delegates batch work via `aiwg-training <subcommand>`     │
+│   ELSE:                                                          │
+│     → runs agent-only (slower, cost-effective for exploration)  │
+└─────────────────────────────────────────────────────────────────┘
+                              ↓ Bash invocation
+┌─────────────────────────────────────────────────────────────────┐
+│ aiwg-training CLI (optional Python runtime, in lib/)             │
+│   - Deterministic format conversions                             │
+│   - N-gram decontamination scans at scale                        │
+│   - SHA-256 fixity + atomic publication                          │
+│   - LLM-driven synthesis with Claude API                         │
+│   - Mock client for tests, no real API calls needed              │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-End-to-end orchestration via `flow-dataset-build`. Individual skills are independently invocable.
+### Why both?
+
+- **Agent-only** is friction-free for exploratory work, small datasets, and users who don't want Python.
+- **Python CLI** scales: 1M-record format conversion, 10K-record decontamination scans, GPU-free bulk synthesis via Haiku batching, byte-for-byte reproducibility.
+
+## Python Runtime
+
+See `lib/README.md` for standalone Python docs. Quick start:
+
+```bash
+cd lib/
+python3 -m venv .venv
+.venv/bin/pip install -e .[all]
+.venv/bin/aiwg-training --help
+
+# Format conversion example
+.venv/bin/aiwg-training format convert examples.jsonl --target alpaca --output alpaca.jsonl
+
+# End-to-end pipeline
+.venv/bin/aiwg-training flow build config/pipeline.yaml --version 2026.4.0
+```
 
 ## Storage Model
 
-Three tiers (ADR-022 D3):
+Three-tier per ADR-022 D3:
 
 | Tier | Purpose |
 |------|---------|
@@ -60,33 +109,41 @@ Three tiers (ADR-022 D3):
 | Fortemi (preferred) | Durable, relationship-rich, cross-session |
 | `aiwg index` (fallback) | Graph backend when Fortemi unavailable |
 
-## Design Principles
+## Eval Execution
 
-1. **Provenance-first** — every example traces to its source via W3C PROV
-2. **Format pluralism** — canonical JSONL + adapters, not a single format
-3. **Decontamination as gate** — publication fails if overlap exceeds threshold
-4. **Synthetic segregation** — synthesized examples live separately; max 1 recursion (Model Collapse guard)
-5. **Reproducibility by default** — every dataset version comes with seed, sources, decontamination report, fixity manifest
+This framework **detects contamination** (training-eval overlap). Actual **evaluation execution** (running benchmarks against trained models) is delegated to the separate [`matric-eval`](https://git.integrolabs.net/roctinam/matric-eval) project. See `docs/matric-eval-integration.md`.
 
-## Architecture
+## Repository Layout
 
-See [ADR-022](../../../../.aiwg/architecture/decisions/ADR-022-training-framework.md) for architectural decisions.
+```
+aiwg-training/
+├── .claude-plugin/plugin.json    # Marketplace metadata
+├── manifest.json                 # AIWG framework manifest (memory.topology)
+├── hooks/
+│   ├── post-install.js           # Optional Python runtime installer
+│   └── pre-skill.js              # Exposes AIWG_TRAINING_BIN to skills
+├── agents/                       # 7 domain agent definitions
+├── skills/                       # 15 SKILL.md files
+├── templates/                    # Datasheet, Model Card, Data Statement, etc.
+├── schemas/                      # example-record, dataset-manifest, ...
+├── rules/                        # license-check, decontamination-gate
+├── docs/                         # matric-eval-integration
+└── lib/                          # Python runtime (optional)
+    └── aiwg_training/            # 14K lines, 144 tests
+```
 
-## Evaluation
+## License
 
-This framework detects **contamination** (training-eval overlap). Actual **evaluation execution** is delegated to the [`matric-eval`](https://git.integrolabs.net/roctinam/matric-eval) project. See [`docs/matric-eval-integration.md`](docs/matric-eval-integration.md) once it exists (#849).
+MIT. See `LICENSE`.
 
-## Research Foundation
+## Support
 
-Grounded in 485 REFs covering: DPO/KTO/ORPO/SimPO/GRPO/IPO/RLAIF, Self-Instruct/Evol-Instruct/Orca/Phi/STaR/V-STaR/PersonaHub/ReST/LIMA, Benchmark Contamination/Model Collapse/Sleeper Agents, Datasheets/Model Cards/Data Statements/ML Repro Checklist, HF Datasets/Arrow+Parquet/Dataset Versioning.
+- **Source (Gitea)**: https://git.integrolabs.net/roctinam/aiwg-training
+- **Mirror (GitHub)**: https://github.com/jmagly/aiwg-training
+- **AIWG**: https://github.com/jmagly/aiwg
+- **Research corpus**: https://git.integrolabs.net/roctinam/research-papers
 
-See research-papers `INDEX.md` Training & Alignment / Dataset Infrastructure / PEFT / Safety & Robustness / Evaluation Frameworks / Documentation & Governance sections.
+## ADRs
 
-## Dependencies
-
-- **Required**: `semantic-memory` kernel (provides `memory-ingest`, `memory-lint`, `memory-query-capture`, `memory-log-append`, `memory-log-render`)
-- **Optional**: `research-complete` (source acquisition patterns), `media-curator` (quality filtering, integrity verification), `rlm` (large-corpus decomposition)
-
-## Status
-
-**Foundation phase.** Manifest and directory scaffold only. Implementation tickets #832–#849 track ongoing work.
+- [ADR-022 — Training Framework](https://git.integrolabs.net/roctinam/aiwg/src/branch/main/.aiwg/architecture/decisions/ADR-022-training-framework.md)
+- [ADR-021 — Semantic Memory Kernel](https://git.integrolabs.net/roctinam/aiwg/src/branch/main/.aiwg/architecture/decisions/ADR-021-semantic-memory-kernel.md) (dependency)

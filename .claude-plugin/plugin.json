@@ -1,0 +1,36 @@
+{
+  "name": "training",
+  "version": "1.0.0",
+  "description": "Corpus-to-dataset pipeline for AI training data curation. Ingests sources, synthesizes examples, generates preference pairs, applies decontamination, and exports to Alpaca/ShareGPT/ChatML/JSONL/Parquet with provenance and reproducibility. Grounded in 485 research REFs covering DPO/KTO/ORPO/SimPO, Self-Instruct/Evol/Orca/Phi/PersonaHub/STaR/ReST, Model Collapse guard, Datasheets/Model Cards/Data Statements, HF Datasets/Arrow+Parquet.",
+  "author": {
+    "name": "AIWG Contributors",
+    "email": "support@aiwg.io"
+  },
+  "homepage": "https://git.integrolabs.net/roctinam/aiwg-training",
+  "repository": "https://github.com/jmagly/aiwg-training",
+  "license": "MIT",
+  "keywords": [
+    "training-data",
+    "fine-tuning",
+    "dpo",
+    "kto",
+    "orpo",
+    "alpaca",
+    "sharegpt",
+    "dataset-versioning",
+    "decontamination",
+    "synthetic-data",
+    "datasheet",
+    "model-card",
+    "aiwg",
+    "fine-tuning"
+  ],
+  "hooks": {
+    "postInstall": "./hooks/post-install.js",
+    "preSkill": "./hooks/pre-skill.js"
+  },
+  "dependencies": {
+    "required": ["semantic-memory"],
+    "optional": ["research-complete", "media-curator", "rlm"]
+  }
+}
